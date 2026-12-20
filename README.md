@@ -1,7 +1,29 @@
 # Rune - Your Agentic Recruitment Assistant
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Rune is a Agentic Recruiter designed to assist recruiters throughout the recruitment lifecycle. It leverages the power of OpenAI to help with tasks like creating compelling job descriptions, strategizing candidate outreach, and managing recruitment plans.
+Rune is an agentic assistant for recruiters. It interviews the recruiter about a role in a real-time chat, decides when it has enough information, and then generates a step-by-step outreach sequence. Each recruiter can run several conversations at once, one per role.
+
+## How it works
+
+```mermaid
+flowchart LR
+    UI["React + TypeScript client<br/>(Vite, Tailwind)"] <-- "Socket.IO events" --> API["Flask + Flask-SocketIO<br/>(eventlet)"]
+    UI -- "REST: sign-up / login" --> API
+    API -- "SQLAlchemy" --> DB[("PostgreSQL<br/>Alembic migrations")]
+    API -- "Responses API,<br/>Pydantic structured output" --> LLM["OpenAI"]
+```
+
+1. **Planner agent.** Each conversation starts in a `gathering` phase. Every recruiter message goes to a planner agent with a Pydantic schema (`AskResponse`) that returns the next question, the information gathered so far, and whether the agent is ready to act.
+2. **Sequence generator agent.** Once the planner is ready, a second agent (`SequenceResponse`) produces a numbered outreach plan, which is stored as `Sequence` and `SequenceSteps` rows and pushed to the client over the socket.
+3. **Updates.** Later messages can either refine the current sequence or start a new one; the model decides via the `is_update_sequence` flag.
+4. **Titles.** A small structured call names each conversation so the sidebar stays readable.
+
+### Design decisions
+
+- **Structured outputs over free text.** Every model call is parsed into a Pydantic model, so the server branches on typed fields instead of parsing prose.
+- **WebSockets for chat.** Socket.IO keeps one connection per session and lets the server push generated sequences without polling.
+- **Conversation state in Postgres.** Conversations, messages and sequences are relational rows with cascading deletes, and schema changes go through Alembic migrations.
+- **Passwords hashed with Werkzeug** (`generate_password_hash`), never stored in plain text.
 
 ## Features
 
@@ -12,7 +34,7 @@ Rune is a Agentic Recruiter designed to assist recruiters throughout the recruit
 * **User Authentication:** Secure access to your recruitment workspace.
 * **Multiple Chat Sessions:** Manage different roles or recruitment drives with separate chat sessions for each user.
 
-## Screenshots (Example Section)
+## Screenshots
 
 Here are some glimpses of Rune in action:
 
